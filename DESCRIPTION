@@ -1,0 +1,19 @@
+Package: ReguLoopR
+Type: Package
+Title: Identification and Comparative Analysis of Regulatory Network Motifs
+Version: 0.1.1
+Authors@R: person("Jagajjit", "Sahu", role = c("aut", "cre"), email = "sahujagajjit@gmail.com")
+Description: Provides a node-type-agnostic framework for identifying signed feed-forward loops, directed feedback cycles, multi-output feed-forward
+                architectures, and interconnected motifs in biological regulatory networks. Supports network import, condition-wise comparisons,
+                motif summaries, and visualization. Regulatory interactions are represented by activation, repression, or unknown signs; node
+                identities are treated as arbitrary labels.
+URL: https://github.com/sahujagajjit/ReguLoopR
+BugReports: https://github.com/sahujagajjit/ReguLoopR/issues
+License: MIT + file LICENSE
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Imports: igraph, stats, utils, grDevices, graphics, grid, tools
+Suggests: ggplot2, ggrepel, visNetwork, htmlwidgets, htmltools, jsonlite, svglite, testthat (>= 3.0.0), knitr, rmarkdown
+Config/testthat/edition: 3
+VignetteBuilder: knitr
+Config/roxygen2/version: 8.0.0

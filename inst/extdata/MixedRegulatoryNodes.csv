@@ -1,0 +1,13 @@
+Node,NodeType,Description
+TF_A,TF,Example transcription factor A
+TF_B,TF,Example transcription factor B
+TF_C,TF,Example transcription factor C
+TF_D,TF,Example transcription factor D
+miR_1,miRNA,Example microRNA 1
+lncRNA_1,lncRNA,Example long non-coding RNA 1
+lncRNA_2,lncRNA,Example long non-coding RNA 2
+Gene_1,Gene,Example target gene 1
+Gene_2,Gene,Example target gene 2
+Gene_3,Gene,Example target gene 3
+Gene_4,Gene,Example target gene 4
+Gene_5,Gene,Example target gene 5

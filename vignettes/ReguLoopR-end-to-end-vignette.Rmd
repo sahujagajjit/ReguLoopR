@@ -1,0 +1,697 @@
+---
+title: "End-to-end regulatory network analysis with ReguLoopR"
+author: "ReguLoopR Developers"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{End-to-end regulatory network analysis with ReguLoopR}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 9,
+  fig.height = 6,
+  dpi = 120
+)
+
+suppressPackageStartupMessages(library(ReguLoopR))
+
+# Locate the example files installed with the package.
+ExampleDir <- system.file("extdata", package = "ReguLoopR")
+if (!nzchar(ExampleDir)) {
+  stop("The ReguLoopR extdata directory could not be located.")
+}
+```
+
+# Overview
+
+ReguLoopR provides a node-type-agnostic framework for identifying and
+characterising signed regulatory network motifs. Nodes may represent
+transcription factors, non-coding RNAs, genes, proteins, or other entities;
+motif detection is based on network topology and edge signs rather than
+predefined node classes.
+
+This vignette demonstrates a complete analysis workflow using the example
+edge and node tables distributed with the package. It covers:
+
+1. importing and checking a regulatory network;
+2. detecting feed-forward loops (FFLs) and feedback loops (FBLs);
+3. identifying multi-output and interconnected motifs;
+4. summarising motif composition;
+5. comparing networks across experimental conditions;
+6. importing alternative network representations;
+7. visualising complete and motif-highlighted networks; and
+8. exporting analysis results.
+
+The example data are synthetic teaching data and should not be interpreted
+as biological evidence.
+
+# 1. Prepare the input data
+
+ReguLoopR accepts network data in supported tabular, adjacency-matrix, and
+`igraph` representations. For an edge table, each row describes a directed
+interaction. The example edge table includes source and target identifiers,
+interaction signs, confidence values, and an experimental condition.
+
+The node table provides optional annotations for nodes. Node annotations are
+metadata; they are not used to restrict motif detection to particular
+biological entity classes.
+
+```{r load-data}
+EdgeFile <- file.path(ExampleDir, "example_edges.csv")
+NodeFile <- file.path(ExampleDir, "example_nodes.csv")
+
+stopifnot(file.exists(EdgeFile), file.exists(NodeFile))
+
+EdgeData <- utils::read.csv(
+  EdgeFile,
+  stringsAsFactors = FALSE,
+  check.names = FALSE
+)
+
+NodeData <- utils::read.csv(
+  NodeFile,
+  stringsAsFactors = FALSE,
+  check.names = FALSE
+)
+
+cat("Number of edge records:", nrow(EdgeData), "\n")
+cat("Number of annotated nodes:", nrow(NodeData), "\n")
+
+if ("Condition" %in% names(EdgeData)) {
+  cat(
+    "Conditions:",
+    paste(unique(EdgeData$Condition), collapse = ", "),
+    "\n"
+  )
+}
+
+if ("Sign" %in% names(EdgeData)) {
+  cat(
+    "Input edge signs:",
+    paste(unique(EdgeData$Sign), collapse = ", "),
+    "\n"
+  )
+}
+
+utils::head(EdgeData)
+```
+
+# 2. Import and validate the regulatory network
+
+Use `readReguNetwork()` to convert the input edge table into a normalised
+ReguLoopR network object. The optional node table retains node annotations,
+including nodes that do not occur as an edge endpoint.
+
+```{r import-network}
+ReguNet <- readReguNetwork(
+  EdgeData,
+  nodes = NodeData,
+  node_id = "Node"
+)
+
+stopifnot(inherits(ReguNet, "reguloop_network"))
+
+cat("Imported directed edge records:", nrow(ReguNet), "\n")
+cat(
+  "Node labels retained:",
+  length(attr(ReguNet, "node_labels")),
+  "\n"
+)
+
+cat(
+  "Node annotation columns:",
+  paste(names(attr(ReguNet, "node_data")), collapse = ", "),
+  "\n"
+)
+
+utils::head(as.data.frame(ReguNet))
+```
+
+The normalised network stores the directed source and target of each
+interaction, its regulatory sign, and any available confidence or condition
+information. The node table is retained separately as metadata.
+
+```{r network-checks}
+stopifnot(all(c("Source", "Target", "Sign") %in% names(ReguNet)))
+
+if ("Confidence" %in% names(ReguNet)) {
+  stopifnot(
+    all(
+      is.na(ReguNet$Confidence) |
+        (ReguNet$Confidence >= 0 & ReguNet$Confidence <= 1)
+    )
+  )
+}
+
+if (!is.null(attr(ReguNet, "node_data"))) {
+  stopifnot(
+    nrow(attr(ReguNet, "node_data")) == nrow(NodeData)
+  )
+}
+
+cat("Network validation completed.\n")
+```
+
+# 3. Detect feed-forward loops
+
+A feed-forward loop is a three-node directed motif in which one regulator
+controls a second regulator and both regulate a common downstream target.
+`findFFL()` identifies FFLs and classifies them according to their signed
+regulatory relationships.
+
+```{r detect-ffl}
+FFLResults <- findFFL(ReguNet)
+
+cat("FFLs detected:", nrow(FFLResults), "\n")
+
+if (nrow(FFLResults) > 0L) {
+  utils::head(FFLResults, 10)
+
+  if ("SignClass" %in% names(FFLResults)) {
+    table(FFLResults$SignClass, useNA = "ifany")
+  }
+} else {
+  cat("No FFLs were detected in this example network.\n")
+}
+```
+
+# 4. Detect feedback loops
+
+Feedback loops are directed cycles in which a sequence of interactions
+eventually returns to the starting node. The minimum and maximum cycle lengths
+can be specified using `min_length` and `max_length`.
+
+The following analysis searches for cycles containing two to four nodes.
+
+```{r detect-fbl}
+FBLResults <- findFBL(
+  ReguNet,
+  min_length = 2L,
+  max_length = 4L
+)
+
+cat("FBLs detected:", nrow(FBLResults), "\n")
+
+if (nrow(FBLResults) > 0L) {
+  utils::head(FBLResults, 10)
+
+  if ("SignClass" %in% names(FBLResults)) {
+    print(table(FBLResults$SignClass, useNA = "ifany"))
+  }
+
+  if ("NNodes" %in% names(FBLResults)) {
+    print(
+      stats::aggregate(
+        MotifID ~ NNodes,
+        data = FBLResults,
+        FUN = length
+      )
+    )
+  }
+} else {
+  cat("No FBLs were detected in this example network.\n")
+}
+```
+
+Cycle-length-specific detection can also be performed by setting the minimum
+and maximum lengths to the same value.
+
+```{r fbl-cycle-lengths}
+CycleLengths <- 2:4
+
+FBLByLength <- data.frame(
+  CycleLength = CycleLengths,
+  MotifCount = vapply(
+    CycleLengths,
+    function(CycleLength) {
+      nrow(
+        findFBL(
+          ReguNet,
+          min_length = CycleLength,
+          max_length = CycleLength
+        )
+      )
+    },
+    integer(1)
+  )
+)
+
+FBLByLength
+```
+
+# 5. Identify additional motif relationships
+
+In addition to individual FFLs and FBLs, ReguLoopR provides functions to
+identify multi-output FFL groups and relationships between detected motifs.
+
+```{r additional-motifs}
+MultiOutputResults <- findMultiOutputFFL(ReguNet)
+
+InterconnectedResults <- findInterconnectedMotifs(
+  FFLResults,
+  FBLResults
+)
+
+cat("Multi-output FFL groups:", nrow(MultiOutputResults), "\n")
+cat(
+  "Interconnected motif relationships:",
+  nrow(InterconnectedResults),
+  "\n"
+)
+
+if (nrow(MultiOutputResults) > 0L) {
+  utils::head(MultiOutputResults)
+}
+
+if (nrow(InterconnectedResults) > 0L) {
+  utils::head(InterconnectedResults)
+}
+```
+
+# 6. Summarise motif composition
+
+`motifSummary()` provides an overall summary of the detected FFL and FBL
+results. This gives a compact overview of the motif composition of the
+analysed network.
+
+```{r motif-summary}
+OverallMotifSummary <- motifSummary(
+  FFLResults,
+  FBLResults
+)
+
+OverallMotifSummary
+```
+
+# 7. Compare experimental conditions
+
+When the input edge table contains a condition column, `compareConditions()`
+can analyse the condition-specific networks and return their motif profiles.
+Here, the condition column is named `Condition`.
+
+The comparison below is descriptive: differences in motif counts or motif
+profiles should not be interpreted as inferential statistical evidence of
+differential motif enrichment.
+
+```{r condition-comparison}
+stopifnot("Condition" %in% names(EdgeData))
+
+ConditionResults <- compareConditions(
+  EdgeData,
+  condition_col = "Condition",
+  max_cycle_length = 4L
+)
+
+cat("Condition-wise motif counts\n")
+ConditionResults$Counts
+
+cat("Condition comparison\n")
+ConditionResults$Comparison
+
+cat("Predominant motif classes\n")
+ConditionResults$Predominant
+
+cat("Descriptive motif count ranges\n")
+ConditionResults$Differential
+```
+
+The condition-specific results are stored in `ConditionResults$Conditions`.
+The condition names are obtained from the input data, so the same code can
+be used for datasets with different experimental labels.
+
+```{r condition-specific-results}
+ConditionNames <- names(ConditionResults$Conditions)
+ConditionNames
+
+ConditionMotifs <- lapply(
+  ConditionNames,
+  function(ConditionName) {
+    ConditionResults$Conditions[[ConditionName]]
+  }
+)
+names(ConditionMotifs) <- ConditionNames
+
+ConditionMotifCounts <- data.frame(
+  Condition = ConditionNames,
+  FFL = vapply(
+    ConditionMotifs,
+    function(x) nrow(x$FFL),
+    integer(1)
+  ),
+  FBL = vapply(
+    ConditionMotifs,
+    function(x) nrow(x$FBL),
+    integer(1)
+  )
+)
+
+ConditionMotifCounts
+```
+
+# 8. Compare FFL distributions across conditions
+
+The `plotFFLDistribution()` function can be used to compare the relative
+distribution of FFL configurations across conditions. This plot is produced
+when at least two conditions are available and the optional `ggplot2`
+dependency is installed.
+
+```{r ffl-distribution, eval=TRUE}
+if (
+  length(ConditionNames) >= 2L &&
+    requireNamespace("ggplot2", quietly = TRUE)
+) {
+  ConditionFFL <- lapply(
+    ConditionNames,
+    function(ConditionName) {
+      ConditionResults$Conditions[[ConditionName]]$FFL
+    }
+  )
+  names(ConditionFFL) <- ConditionNames
+
+  ConditionFFLPlot <- plotFFLDistribution(
+    x = ConditionFFL,
+    labels = ConditionNames,
+    title = "Relative distribution of FFL configurations",
+    show_values = FALSE
+  )
+
+  print(ConditionFFLPlot)
+} else {
+  cat(
+    "FFL distribution plotting requires at least two conditions ",
+    "and the ggplot2 package.\n"
+  )
+}
+```
+
+# 9. Import alternative network representations
+
+In addition to edge tables, `readReguNetwork()` supports alternative network
+representations. The following examples demonstrate adjacency-matrix and
+`igraph` input using a subset of the example edge table.
+
+## 9.1 Adjacency matrix
+
+For a signed adjacency matrix, positive values represent activation and
+negative values represent repression. A zero indicates the absence of an
+edge in this representation. Consequently, an adjacency matrix constructed
+this way does not preserve a separate unknown-sign edge.
+
+```{r adjacency-import}
+SmallEdges <- EdgeData[
+  EdgeData$Source %in% unique(EdgeData$Source)[1:min(7L, length(unique(EdgeData$Source)))] &
+    EdgeData$Target %in% unique(EdgeData$Source)[1:min(7L, length(unique(EdgeData$Source)))],
+  ,
+  drop = FALSE
+]
+
+AdjacencyNodes <- sort(
+  unique(c(SmallEdges$Source, SmallEdges$Target))
+)
+
+AdjacencyMatrix <- matrix(
+  0,
+  nrow = length(AdjacencyNodes),
+  ncol = length(AdjacencyNodes),
+  dimnames = list(AdjacencyNodes, AdjacencyNodes)
+)
+
+for (i in seq_len(nrow(SmallEdges))) {
+  SignValue <- tolower(as.character(SmallEdges$Sign[i]))
+
+  AdjacencyMatrix[
+    SmallEdges$Source[i],
+    SmallEdges$Target[i]
+  ] <- if (SignValue %in% c("repression", "inhibition", "negative", "-1")) {
+    -1
+  } else if (SignValue %in% c("activation", "positive", "+1", "1")) {
+    1
+  } else {
+    0
+  }
+}
+
+AdjacencyNet <- readReguNetwork(AdjacencyMatrix)
+
+cat(
+  "Adjacency-matrix import:",
+  nrow(AdjacencyNet),
+  "directed edges\n"
+)
+```
+
+## 9.2 `igraph` object
+
+An `igraph` graph can also be passed to `readReguNetwork()`. Edge attributes
+such as sign and confidence are retained when available.
+
+```{r igraph-import}
+GraphEdges <- data.frame(
+  from = SmallEdges$Source,
+  to = SmallEdges$Target,
+  Sign = SmallEdges$Sign,
+  stringsAsFactors = FALSE
+)
+
+if ("Confidence" %in% names(SmallEdges)) {
+  GraphEdges$Confidence <- SmallEdges$Confidence
+}
+
+GraphInput <- igraph::graph_from_data_frame(
+  GraphEdges,
+  directed = TRUE
+)
+
+IgraphNet <- readReguNetwork(GraphInput)
+
+cat(
+  "igraph import:",
+  nrow(IgraphNet),
+  "directed edges\n"
+)
+```
+
+# 10. Visualise the regulatory network
+
+ReguLoopR provides static and interactive network visualisation. The static
+plotting functions require the relevant suggested plotting dependencies.
+The examples below are evaluated only when those dependencies are available.
+
+## 10.1 Complete network
+
+```{r static-network, eval=TRUE}
+if (all(vapply(
+  c("igraph", "ggplot2", "ggrepel"),
+  requireNamespace,
+  quietly = TRUE,
+  FUN.VALUE = logical(1)
+))) {
+  CompleteNetworkPlot <- plotReguNetwork(
+    network = ReguNet,
+    title = "Complete signed regulatory network",
+    layout = "fr"
+  )
+
+  print(CompleteNetworkPlot)
+} else {
+  cat("Install ggplot2 to produce static network plots.\n")
+}
+```
+
+## 10.2 Highlight FFLs and FBLs
+
+```{r static-motif-network, eval=TRUE}
+if (all(vapply(
+  c("igraph", "ggplot2", "ggrepel"),
+  requireNamespace,
+  quietly = TRUE,
+  FUN.VALUE = logical(1)
+))) {
+  MotifNetworkPlot <- plotReguNetwork(
+    network = ReguNet,
+    ffl = FFLResults,
+    fbl = FBLResults,
+    title = "Regulatory network with FFLs and FBLs",
+    layout = "fr"
+  )
+
+  print(MotifNetworkPlot)
+}
+```
+
+## 10.3 Condition-specific network plots
+
+The following example plots each condition separately using the corresponding
+condition-specific motif results.
+
+```{r condition-network-plots, eval=TRUE}
+if (all(vapply(
+  c("igraph", "ggplot2", "ggrepel"),
+  requireNamespace,
+  quietly = TRUE,
+  FUN.VALUE = logical(1)
+))) {
+  for (ConditionName in ConditionNames) {
+    ConditionNetwork <- readReguNetwork(
+      EdgeData[
+        EdgeData$Condition == ConditionName,
+        ,
+        drop = FALSE
+      ]
+    )
+
+    ConditionFFL <- ConditionResults$Conditions[[ConditionName]]$FFL
+    ConditionFBL <- ConditionResults$Conditions[[ConditionName]]$FBL
+
+    ConditionPlot <- plotReguNetwork(
+      network = ConditionNetwork,
+      ffl = ConditionFFL,
+      fbl = ConditionFBL,
+      title = paste(ConditionName, "regulatory network"),
+      layout = "fr"
+    )
+
+    print(ConditionPlot)
+  }
+}
+```
+
+## 10.4 Interactive network visualisation
+
+The interactive visualisation uses `visNetwork`, `htmlwidgets`, and
+`htmltools`. If these optional packages are installed, the complete network
+and motif-highlighted network can be explored interactively.
+
+```{r interactive-network, eval=TRUE}
+InteractiveDependenciesAvailable <- all(
+  vapply(
+    c("visNetwork", "htmlwidgets", "htmltools"),
+    requireNamespace,
+    quietly = TRUE,
+    FUN.VALUE = logical(1)
+  )
+)
+
+if (InteractiveDependenciesAvailable) {
+  InteractiveNetwork <- plotReguNetworkInteractive(
+    network = ReguNet,
+    title = "Interactive signed regulatory network",
+    physics = TRUE,
+    layout = "improved"
+  )
+
+  InteractiveNetwork
+} else {
+  cat(
+    "Interactive visualisation requires visNetwork, htmlwidgets, ",
+    "and htmltools.\n"
+  )
+}
+```
+
+```{r interactive-motif-network, eval=TRUE}
+if (InteractiveDependenciesAvailable) {
+  InteractiveMotifNetwork <- plotReguNetworkInteractive(
+    network = ReguNet,
+    ffl = FFLResults,
+    fbl = FBLResults,
+    title = "Interactive FFL and FBL regulatory network",
+    highlight_motifs = TRUE,
+    physics = TRUE,
+    layout = "improved"
+  )
+
+  InteractiveMotifNetwork
+}
+```
+
+# 11. Export analysis results
+
+The following code illustrates how to save the detected motifs and condition
+comparison tables. It is not executed while building the vignette, so building
+the documentation does not create files in the user's working directory.
+
+Set `ResultDirectory` to the directory where the results should be written,
+then run the code interactively.
+
+```{r export-results, eval=FALSE}
+ResultDirectory <- file.path(
+  tempdir(),
+  "ReguLoopR_results"
+)
+
+dir.create(
+  ResultDirectory,
+  recursive = TRUE,
+  showWarnings = FALSE
+)
+
+utils::write.csv(
+  FFLResults,
+  file.path(ResultDirectory, "FFL_results.csv"),
+  row.names = FALSE
+)
+
+utils::write.csv(
+  FBLResults,
+  file.path(ResultDirectory, "FBL_results.csv"),
+  row.names = FALSE
+)
+
+utils::write.csv(
+  OverallMotifSummary,
+  file.path(ResultDirectory, "Overall_motif_summary.csv"),
+  row.names = FALSE
+)
+
+utils::write.csv(
+  ConditionResults$Counts,
+  file.path(ResultDirectory, "Condition_motif_counts.csv"),
+  row.names = FALSE
+)
+
+utils::write.csv(
+  ConditionResults$Comparison,
+  file.path(ResultDirectory, "Condition_comparison.csv"),
+  row.names = FALSE
+)
+
+utils::write.csv(
+  MultiOutputResults,
+  file.path(ResultDirectory, "Multi_output_FFLs.csv"),
+  row.names = FALSE
+)
+
+utils::write.csv(
+  InterconnectedResults,
+  file.path(ResultDirectory, "Interconnected_motifs.csv"),
+  row.names = FALSE
+)
+```
+
+# 12. Summary
+
+This vignette demonstrated a complete ReguLoopR workflow, beginning with
+network import and validation and proceeding through motif detection,
+condition-wise comparison, visualisation, and result export.
+
+The main analysis objects generated in this workflow are:
+
+- `ReguNet`: the imported regulatory network;
+- `FFLResults`: detected feed-forward loops;
+- `FBLResults`: detected feedback loops;
+- `MultiOutputResults`: multi-output FFL groups;
+- `InterconnectedResults`: relationships between detected motifs;
+- `OverallMotifSummary`: overall motif summary; and
+- `ConditionResults`: condition-specific motif profiles and descriptive
+  comparisons.
+
+Condition-wise motif count differences in this workflow are descriptive.
+They do not, by themselves, establish statistically significant motif
+enrichment or differential regulation. Interpretation should also consider
+the biological evidence supporting each edge, network completeness, and the
+experimental design.

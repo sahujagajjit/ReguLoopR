@@ -1,0 +1,28 @@
+Source,Target,Sign,Confidence,Condition,Evidence
+TF_A,TF_B,activation,0.95,Control,ChIP-seq
+TF_A,Gene_1,activation,0.91,Control,ChIP-seq
+TF_B,Gene_1,activation,0.88,Control,ChIP-seq
+TF_B,miR_1,activation,0.86,Control,ChIP-seq
+miR_1,Gene_2,repression,0.93,Control,Validated miRNA-target
+TF_C,lncRNA_1,activation,0.82,Control,RNA-seq supported
+lncRNA_1,miR_1,repression,0.79,Control,Predicted interaction
+lncRNA_1,Gene_3,activation,0.75,Control,Co-expression supported
+Gene_3,TF_C,repression,0.72,Control,Regulatory evidence
+TF_C,TF_D,activation,0.9,Control,ChIP-seq
+TF_C,Gene_4,activation,0.87,Control,ChIP-seq
+TF_D,Gene_4,repression,0.84,Control,ChIP-seq
+TF_A,TF_B,activation,0.97,Cold,ChIP-seq
+TF_A,Gene_1,activation,0.94,Cold,ChIP-seq
+TF_B,Gene_1,repression,0.92,Cold,ChIP-seq
+TF_B,miR_1,activation,0.9,Cold,ChIP-seq
+miR_1,Gene_2,repression,0.96,Cold,Validated miRNA-target
+TF_C,lncRNA_1,activation,0.89,Cold,RNA-seq supported
+lncRNA_1,miR_1,repression,0.85,Cold,Predicted interaction
+lncRNA_1,Gene_3,repression,0.81,Cold,Co-expression supported
+Gene_3,TF_C,repression,0.8,Cold,Regulatory evidence
+TF_C,TF_D,activation,0.93,Cold,ChIP-seq
+TF_C,Gene_4,activation,0.91,Cold,ChIP-seq
+TF_D,Gene_4,repression,0.89,Cold,ChIP-seq
+TF_D,lncRNA_2,activation,0.83,Cold,RNA-seq supported
+lncRNA_2,Gene_5,repression,0.77,Cold,Predicted interaction
+Gene_5,TF_D,activation,0.74,Cold,Regulatory evidence
