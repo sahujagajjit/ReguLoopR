@@ -4,7 +4,7 @@
 
 ReguLoopR treats nodes as arbitrary labels. It does not require node-type annotations such as TF, miRNA, lncRNA, gene, or protein. Its core input is a directed edge list with an optional regulatory sign (`activation`, `repression`, or `unknown`), confidence score, and condition.
 
-## Current scope (0.1.0)
+## Current scope (0.1.1)
 
 - Import edge tables, adjacency matrices, igraph objects, CSV/TSV, GraphML, and GML.
 - Identify signed three-node feed-forward loops (FFLs).
