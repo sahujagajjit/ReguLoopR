@@ -18,11 +18,15 @@ ReguLoopR treats nodes as arbitrary labels. It does not require node-type annota
 
 ## Installation
 
-```r
-# Development installation
-# install.packages("devtools")
-devtools::install_local("ReguLoopR")
-```
+### Install the released version from CRAN
+
+install.packages("ReguLoopR")
+
+### Install the latest development version from GitHub
+
+install.packages("remotes")
+
+remotes::install_github("sahujagajjit/ReguLoopR")
 
 ## Quick start
 
@@ -70,9 +74,6 @@ The default column names can be changed using `source`, `target`, `sign`, `confi
 5. `findFBL()` enumerates simple directed cycles up to the requested maximum length. Enumeration can become expensive in dense networks.
 6. The current condition comparison reports motif counts, predominant motif classes, and descriptive count ranges across conditions. These are exploratory summaries, not statistical differential-motif tests. Degree-preserving null-model enrichment and formal differential-motif inference are planned for a subsequent release.
 
-## CRAN preparation
-
-Before submission, run `R CMD build ReguLoopR` and `R CMD check --as-cran ReguLoopR_0.1.0.tar.gz` on current supported R versions and address all warnings and notes. Update maintainer metadata, add complete references, and verify package checks on the CRAN incoming-feasibility environment.
 
 ## License
 

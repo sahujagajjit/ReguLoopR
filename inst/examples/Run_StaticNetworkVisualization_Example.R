@@ -1,11 +1,28 @@
 # ReguLoopR static visualization workflow
-# Source 00-utils.R, network-edge-semantics.R, import.R, detect-ffl.R,
-# detect-fbl.R, and plotReguNetwork.R before running this script.
+###############################################################################
+# ReguLoopR static network visualization workflow
+###############################################################################
 
-if (!exists("ReguNet") || !inherits(ReguNet, "reguloop_network")) {
-  stop("Create ReguNet with readReguNetwork() before running this example.")
-}
+library(ReguLoopR)
 
+# Load an example network distributed with ReguLoopR
+EdgeFile <- system.file(
+  "extdata",
+  "MixedRegulatoryEdges.csv",
+  package = "ReguLoopR"
+)
+
+stopifnot(nzchar(EdgeFile), file.exists(EdgeFile))
+
+EdgeData <- utils::read.csv(
+  EdgeFile,
+  stringsAsFactors = FALSE,
+  check.names = FALSE
+)
+
+ReguNet <- readReguNetwork(EdgeData)
+
+# Detect regulatory motifs
 FFLs <- findFFL(ReguNet)
 FBLs <- findFBL(ReguNet)
 

@@ -1,6 +1,9 @@
 # ReguLoopR 0.1.1
 
-* Updated release metadata for CRAN resubmission.
+* Updated package structure and organization.
+* Updated documentation and package metadata.
+* Improved GitHub repository accessibility and installation instructions.
+* Prepared the package for CRAN resubmission.
 
 # ReguLoopR 0.1.0
 

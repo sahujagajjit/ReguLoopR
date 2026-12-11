@@ -1,7 +1,10 @@
 # ReguLoopR interactive visualization showcase
-# Run after sourcing 00-utils.R, network-edge-semantics.R, import.R,
-# detect-ffl.R, detect-fbl.R, network-properties.R and
-# plotReguNetworkInteractive.R.
+###############################################################################
+# ReguLoopR interactive visualization showcase
+# Synthetic visualization fixture; not biological evidence.
+###############################################################################
+
+library(ReguLoopR)
 
 # This is a synthetic visualization fixture, not biological evidence.
 
@@ -141,19 +144,14 @@ CompositeArchitecturesShowcase <- data.frame(
 NetworkPropertiesShowcase <- calculateReguNetworkProperties(
   ReguNetShowcase, weight = "Confidence", missing_weight = "one"
 )
-cat("\\nNetwork summary:\\n")
+cat("\nNetwork summary:\n")
 print(NetworkPropertiesShowcase$Summary)
-cat("\\nPer-node network properties:\\n")
+cat("\nPer-node network properties:\n")
 print(NetworkPropertiesShowcase$Nodes)
 
-# Check that all four visual edge cases are present before plotting.
-ShowcaseVisualEdges <- prepareNetworkVisualization(ReguNetShowcase)
+# Inspect canonical interaction types before plotting.
 cat("\nCanonical interaction types:\n")
 print(table(ReguNetShowcase$InteractionType, useNA = "ifany"))
-cat("\nVisual endpoints:\n")
-print(table(ShowcaseVisualEdges$EdgeEndpoint, useNA = "ifany"))
-cat("\nVisual line types:\n")
-print(table(ShowcaseVisualEdges$EdgeLineType, useNA = "ifany"))
 
 InteractiveShowcase <- plotReguNetworkInteractive(
   network = ReguNetShowcase,
